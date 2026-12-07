@@ -696,6 +696,7 @@ class ExtractOcr extends AbstractJob
                 break;
             }
         }
+        $this->reindexFulltext();
         $this->clearManifestCaches();
         foreach ($this->ocrPdfs as $ocrResult) {
             $ocrResult['tempFile'] && $ocrResult['tempFile']->delete();
@@ -2091,6 +2092,29 @@ class ExtractOcr extends AbstractJob
         }
         $this->generatedAltos[$item->id()] = $generated;
         return $generated;
+    }
+
+    /**
+     * Reindex the full text of the updated items.
+     *
+     * The full text search may include the text of the alto files, for example
+     * with the module AdvancedSearch.
+     */
+    protected function reindexFulltext(): void
+    {
+        if (!$this->updatedItemIds) {
+            return;
+        }
+        $services = $this->getServiceLocator();
+        $fulltextSearch = $services->get('Omeka\FulltextSearch');
+        $adapter = $services->get('Omeka\ApiAdapterManager')->get('items');
+        foreach (array_keys($this->updatedItemIds) as $itemId) {
+            $item = $this->entityManager->find(\Omeka\Entity\Item::class, $itemId);
+            if ($item) {
+                $fulltextSearch->save($item, $adapter);
+            }
+        }
+        $this->entityManager->clear();
     }
 
     /**
