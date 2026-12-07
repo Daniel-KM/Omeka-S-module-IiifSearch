@@ -1868,7 +1868,10 @@ class ExtractOcr extends AbstractJob
 
         $tsvTempFile = $this->extractTsvFromAltoToTempFile([$altoFilepath], $item);
         @unlink($altoFilepath);
-        $tempFile->delete();
+        // The temp file of the tsv itself was not created.
+        if (file_exists($tempFile->getTempPath())) {
+            $tempFile->delete();
+        }
         return $tsvTempFile;
     }
 
