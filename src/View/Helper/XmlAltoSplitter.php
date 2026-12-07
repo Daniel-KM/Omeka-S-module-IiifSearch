@@ -295,7 +295,9 @@ class XmlAltoSplitter extends AbstractHelper
         // The canvases are the images, like in the manifest and the search, so
         // the pdf and the text files attached to each page do not shift them.
         $canvases = $itemFileResources->images($item);
-        if (count($altos) <= 1) {
+        // A single alto with a single page is paired too: the multipage one is
+        // managed before.
+        if (!$altos) {
             return $this->pairings[$itemId] = [];
         }
 
