@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI.2><teiHeader><fileDesc><titleStmt><title>Ordonnance</title></titleStmt></fileDesc></teiHeader>
+<text><body>
+<div1><head>TITRE I. Dispositions préliminaires<xref from="ID(p2)">3</xref></head></div1>
+<div1><head>TITRE II. Des tribunaux<xref from="ID(p3)">5</xref></head></div1>
+</body>
+<back><pb id="p1" facs="p001.jpg"/><pb id="p2" facs="p002.jpg"/><pb id="p3" facs="p003.jpg"/></back>
+</text></TEI.2>

@@ -161,4 +161,44 @@ class TeiStructureExtractorTest extends TestCase
     {
         $this->assertNull((new TeiStructureExtractor())->extract('/nonexistent/tei.xml', [], 1));
     }
+
+    /**
+     * The TEI of Greenstone has no page break: the page is the reference in the
+     * heading, like <xref n="i_9">3</xref>, ninth image and printed page 3.
+     */
+    public function testPagesReferencedInHeadings(): void
+    {
+        $this->assertSame([
+            'tei0, Ordonnance, , tei1; tei2',
+            'tei1, TITRE I. Dispositions préliminaires, 9, 9',
+            'tei2, TITRE II. Des tribunaux, 11, 11; tei3',
+            'tei3, CHAPITRE I. Des tribunaux de paix, 12, 12',
+        ], $this->extractLines('tei-greenstone.xml', [], 60));
+    }
+
+    /**
+     * A table of contents without text references the surfaces of the images
+     * (TEI P5), so the pages are matched by file name, whatever the order.
+     */
+    public function testPagesReferencedByTargetToSurfaces(): void
+    {
+        $this->assertSame([
+            'tei0, Ordonnance, , tei2',
+            'tei2, Titre I. Dispositions préliminaires, 2, 2; tei3',
+            'tei3, Chapitre I. Des tribunaux, 1, 1',
+        ], $this->extractLines('tei-toc-ref.xml', ['p001.jpg' => 1, 'p003.jpg' => 2], 2));
+    }
+
+    /**
+     * The references of TEI P4 (xref from="ID(…)") point to the page breaks
+     * with the file names of the images.
+     */
+    public function testPagesReferencedByXrefFromToPageBreaks(): void
+    {
+        $this->assertSame([
+            'tei0, Ordonnance, , tei1; tei2',
+            'tei1, TITRE I. Dispositions préliminaires, 2, 2',
+            'tei2, TITRE II. Des tribunaux, 3, 3',
+        ], $this->extractLines('tei-toc-xref-p4.xml', ['p001.jpg' => 1, 'p002.jpg' => 2, 'p003.jpg' => 3], 3));
+    }
 }

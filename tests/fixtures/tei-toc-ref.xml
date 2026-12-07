@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader><fileDesc><titleStmt><title>Ordonnance</title></titleStmt></fileDesc></teiHeader>
+  <facsimile>
+    <surface xml:id="s1"><graphic url="images/p001.jpg"/></surface>
+    <surface xml:id="s2"><graphic url="images/p002.jpg"/></surface>
+    <surface xml:id="s3"><graphic url="images/p003.jpg"/></surface>
+  </facsimile>
+  <text><front>
+    <div type="contents"><head>Table des matières</head></div>
+    <div><head>Titre I. Dispositions préliminaires <ref target="#s3">3</ref></head>
+      <div><head>Chapitre I. Des tribunaux <ref target="#s1">1</ref></head></div>
+    </div>
+    <div><head>Titre II. Hors document <ref target="#s9">9</ref></head></div>
+  </front></text>
+</TEI>

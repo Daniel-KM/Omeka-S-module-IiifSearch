@@ -119,7 +119,7 @@ class XmlAltoSplitterIiifImagesTest extends AbstractHttpControllerTestCase
         $this->assertNotNull($splitter($item, 0));
         $cache = json_decode((string) file_get_contents("$cacheDir/pairing.json"), true);
         $this->assertNotEmpty(array_filter($cache['altos']));
-        $this->assertSame(2, XmlAltoSplitter::PAIRING_VERSION);
+        $this->assertSame(3, XmlAltoSplitter::PAIRING_VERSION);
     }
 
     protected function item()

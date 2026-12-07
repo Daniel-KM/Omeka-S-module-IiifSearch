@@ -230,5 +230,25 @@ class SearchFulltextAltoTest extends TestCase
             'after' => ' brown fox',
         ], $result['hits'][0]);
     }
-}
 
+    /**
+     * A String may contain a whole line (eScriptorium): the hit is the word.
+     */
+    public function testAltoSearchLineString(): void
+    {
+        $helper = $this->buildAltoHelper(['bordco']);
+        $xml = new SimpleXMLElement(<<<'XML'
+            <alto xmlns="http://www.loc.gov/standards/alto/ns-v4#"><Layout>
+              <Page ID="p1" WIDTH="2480" HEIGHT="3508"><PrintSpace><TextBlock><TextLine>
+                <String CONTENT="112760) Dian Bordco" HPOS="100" VPOS="20" WIDTH="190" HEIGHT="40"/>
+              </TextLine></TextBlock></PrintSpace></Page>
+            </Layout></alto>
+            XML);
+        $result = $this->callProtected($helper, 'searchFullTextAlto', [$xml]);
+        $this->assertSame(1, $result['hit']);
+        $zone = $result['resources'][0]['zone'];
+        $this->assertSame('Bordco', $zone['text']);
+        $this->assertSame(['230', '20', '60', '40'], [$zone['left'], $zone['top'], $zone['width'], $zone['height']]);
+        $this->assertSame('112760) Dian ', $result['hits'][0]['before']);
+    }
+}

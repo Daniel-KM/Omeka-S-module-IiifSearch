@@ -107,8 +107,8 @@ class AltoRouteTest extends AbstractHttpControllerTestCase
         $this->dispatch('/iiif/search');
 
         $this->assertResponseStatusCode(400);
-        $content = json_decode($this->getResponse()->getContent(), true);
-        $this->assertSame('error', $content['status'] ?? null);
+        $this->assertResponseHeaderContains('Content-Type', 'text/plain; charset=utf-8');
+        $this->assertSame('Missing identifier.', $this->getResponse()->getContent());
     }
 
     public function testSearchInfoWithoutImage(): void

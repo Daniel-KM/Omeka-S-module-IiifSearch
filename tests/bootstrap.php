@@ -14,6 +14,8 @@ require dirname(__DIR__, 3) . '/modules/Common/tests/Bootstrap.php';
         '?IiifServer',
         '?Access',
         '?DigitalObject',
+        // Optional: recommended property for the extracted text.
+        '?ExtractText',
         'IiifSearch',
     ],
     'IiifSearchTest',

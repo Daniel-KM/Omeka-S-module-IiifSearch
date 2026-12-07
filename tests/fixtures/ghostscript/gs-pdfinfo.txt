@@ -1,0 +1,20 @@
+
+        File has 2 pages
+
+Creator: OCRmyPDF 16.7.0+dfsg1 / Tesseract OCR-hOCR 5.5.0
+Producer: pikepdf 9.5.2
+CreationDate: D:20261126145118+00'00
+ModDate: D:20261126145119+00'00
+
+Page 1 MediaBox: [0 0 336 100.800003]
+    Fonts used: 
+        CUDZUP+GlyphLessFont            Type0                           Has ToUnicode    
+            Descendants: [CUDZUP+GlyphLessFont    CIDFontType2    Embedded        No ToUnicode     ]
+
+
+Page 2 MediaBox: [0 0 336 52.799999]
+    Fonts used: 
+        CUDZUP+GlyphLessFont            Type0                           Has ToUnicode    
+            Descendants: [CUDZUP+GlyphLessFont    CIDFontType2    Embedded        No ToUnicode     ]
+
+

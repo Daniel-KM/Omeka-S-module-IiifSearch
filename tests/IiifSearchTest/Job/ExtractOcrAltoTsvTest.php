@@ -94,6 +94,24 @@ class ExtractOcrAltoTsvTest extends TestCase
         );
     }
 
+    /**
+     * A String may contain a whole line, without word segmentation, like in the
+     * export of eScriptorium.
+     */
+    public function testLineStringsAreSplitIntoWords(): void
+    {
+        $alto = strtr($this->alto('http://www.loc.gov/standards/alto/ns-v4#'), [
+            '<String CONTENT="Chapitre" HPOS="10" VPOS="20" WIDTH="30" HEIGHT="40"/>' => '<String CONTENT="112760) Dian  Bordco" HPOS="100" VPOS="20" WIDTH="200" HEIGHT="40"/>',
+        ]);
+        $this->assertTrue($this->extract($alto, ExtractOcr::FORMAT_TSV_BY_WORD));
+        $this->assertSame(
+            "112760)\t1:100,20,70,40\ndian\t1:180,20,40,40\nbordco\t1:240,20,60,40\npremier\t1:50,20,30,40\n",
+            file_get_contents($this->tsvFilepath)
+        );
+        $this->assertTrue($this->extract($alto, ExtractOcr::FORMAT_TSV));
+        $this->assertStringContainsString("Bordco\t1\t240,20,60,40\n", file_get_contents($this->tsvFilepath));
+    }
+
     public function testFullTsvFromAltoWithInvalidUtf8(): void
     {
         // A windows-1252 file name in an alto declared as utf-8.
