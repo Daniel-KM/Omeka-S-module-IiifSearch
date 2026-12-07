@@ -381,11 +381,11 @@ ae = aa',
                     'tab' => 'extract',
                     'element_group' => 'fieldset_extract_search',
                     'label' => 'Store the raw text in a property of a resource', // @translate
-                    'info' => 'Text cannot be stored in item when an item is manually edited.', // @translate
+                    'info' => 'Text cannot be stored in item when an item is manually edited. The text of the subtitles (WebVTT, SubRip) is stored too in the item and/or the subtitle file. When the module Bulk Import extracts it with its extraction of metadata, it is stored in the subtitle file by Bulk Import, according to its mapping.', // @translate
                     'empty_option' => '',
                     'value_options' => [
                         'item' => 'Item', // @translate
-                        'pdf' => 'Source pdf', // @translate
+                        'pdf' => 'Source file (pdf, subtitles)', // @translate
                         'extracted' => 'Created extracted resource', // @translate
                     ],
                 ],

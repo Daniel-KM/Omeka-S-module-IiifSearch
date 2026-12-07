@@ -27,6 +27,7 @@ return [
         'factories' => [
             'iiifSearch' => Service\ViewHelper\IiifSearchFactory::class,
             'iiifSearch2' => Service\ViewHelper\IiifSearch2Factory::class,
+            'iiifSearchSubtitleText' => Service\ViewHelper\IiifSearchSubtitleTextFactory::class,
             'iiifSearchTeiStructure' => Service\ViewHelper\IiifSearchTeiStructureFactory::class,
             'itemFileResources' => Service\ViewHelper\ItemFileResourcesFactory::class,
             'xmlAltoSingle' => Service\ViewHelper\XmlAltoSingleFactory::class,
@@ -319,6 +320,9 @@ return [
         'jobs' => [
             'IiifSearch\Job\ExtractOcr' => [
                 'group' => 'heavy',
+                'merge' => ['item_ids'],
+            ],
+            'IiifSearch\Job\ExtractSubtitles' => [
                 'merge' => ['item_ids'],
             ],
         ],

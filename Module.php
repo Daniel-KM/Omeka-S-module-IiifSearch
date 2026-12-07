@@ -1147,7 +1147,9 @@ class Module extends AbstractModule
 
     public function extractOcr(Event $event): void
     {
-        $this->extractOcrOfItem($event->getParam('response')->getContent());
+        $item = $event->getParam('response')->getContent();
+        $this->extractSubtitlesOfItem($item);
+        $this->extractOcrOfItem($item);
     }
 
     /**
@@ -1163,7 +1165,32 @@ class Module extends AbstractModule
         }
         $item = $media->getItem();
         if ($item) {
+            $this->extractSubtitlesOfItem($item);
             $this->extractOcrOfItem($item);
+        }
+    }
+
+    /**
+     * Store the text of the subtitles in the property of the raw text.
+     */
+    protected function extractSubtitlesOfItem(\Omeka\Entity\Item $item): void
+    {
+        $services = $this->getServiceLocator();
+        if (!$services->get('ViewHelperManager')->get('iiifSearchSubtitleText')->isMissing($item)) {
+            return;
+        }
+        $args = ['item_ids' => (string) $item->getId()];
+        if ($services->has('Common\DeferredJobDispatch')) {
+            $services->get('Common\DeferredJobDispatch')->defer(
+                \IiifSearch\Job\ExtractSubtitles::class,
+                'iiifsearch_extract_subtitles',
+                $args,
+                fn (string $key, array $allParams) => [
+                    'item_ids' => implode(' ', array_unique(array_column($allParams, 'item_ids'))),
+                ]
+            );
+        } else {
+            $services->get(\Omeka\Job\Dispatcher::class)->dispatch(\IiifSearch\Job\ExtractSubtitles::class, $args);
         }
     }
 
