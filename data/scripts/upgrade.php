@@ -214,14 +214,14 @@ if (version_compare($oldVersion, '3.4.16', '<')) {
 
     // Surface a misconfiguration: tsv / pdf2xml in the "attach as media" or
     // "attach as digital object" targets. The default config only creates them
-    // as flat files under files/iiif-search and files/alto.
+    // as simple files under files/iiif-search and files/alto.
     $miscoMedia = array_values(array_intersect(
         (array) ($settings->get('iiifsearch_extract_types_media') ?: []),
         ['application/vnd.pdf2xml+xml', 'text/tab-separated-values', 'text/tab-separated-values;by-word']
     ));
     if ($miscoMedia) {
         $message = new Message(
-            'Setting "iiifsearch_extract_types_media" includes pdf2xml or tsv (%1$s). These formats should be stored as flat files, not as medias. Move them to "iiifsearch_extract_types_files" in the Extraction tab. ALTO may still be attached as media if you wish.', // @translate
+            'Setting "iiifsearch_extract_types_media" includes pdf2xml or tsv (%1$s). These formats should be stored as simple files, not as medias. Move them to "iiifsearch_extract_types_files" in the Extraction tab. ALTO may still be attached as media if you wish.', // @translate
             implode(', ', $miscoMedia)
         );
         $messenger->addWarning($message);
@@ -232,7 +232,7 @@ if (version_compare($oldVersion, '3.4.16', '<')) {
     ));
     if ($miscoDo) {
         $message = new Message(
-            'Setting "iiifsearch_extract_types_digital_object" includes pdf2xml or tsv (%1$s). These formats should be stored as flat files. Move them to "iiifsearch_extract_types_files". ALTO may still be attached as a digital object.', // @translate
+            'Setting "iiifsearch_extract_types_digital_object" includes pdf2xml or tsv (%1$s). These formats should be stored as simple files. Move them to "iiifsearch_extract_types_files". ALTO may still be attached as a digital object.', // @translate
             implode(', ', $miscoDo)
         );
         $messenger->addWarning($message);
