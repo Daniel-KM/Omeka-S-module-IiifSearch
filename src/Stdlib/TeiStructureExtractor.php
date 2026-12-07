@@ -77,6 +77,16 @@ class TeiStructureExtractor
     protected $pageOrdinal = 0;
 
     /**
+     * @var \DOMElement[] Elements by xml:id (or id in TEI P4).
+     */
+    protected $elementsById = [];
+
+    /**
+     * @var int[] One-based ordinal of the pages of the text by their id.
+     */
+    protected $pageOrdinalsById = [];
+
+    /**
      * @var bool Whether the pages are matched by file name or by order.
      */
     protected $matchByName = false;
@@ -142,9 +152,19 @@ class TeiStructureExtractor
         // The pages are matched by file name as soon as one page is, else by
         // order. Mixing both modes would place an unmatched page by its rank in
         // the whole document, so it may target any canvas.
+        $this->elementsById = [];
+        foreach ($xpath->query('//*[@xml:id or @id]') as $element) {
+            $this->elementsById[$this->elementId($element)] = $element;
+        }
+
         $this->matchByName = false;
+        $this->pageOrdinalsById = [];
         foreach ($xpath->query('.//*[local-name()="pb"]', $texts->item(0)) as $pb) {
             ++$this->stats['pages'];
+            $pbId = $this->elementId($pb);
+            if ($pbId !== '') {
+                $this->pageOrdinalsById[$pbId] = $this->stats['pages'];
+            }
             if (!$this->matchByName && $this->canvasOfName($pb)) {
                 $this->matchByName = true;
             }
@@ -266,10 +286,7 @@ class TeiStructureExtractor
         if ($facs === '') {
             return null;
         }
-        $file = $this->facsimiles[$facs] ?? $facs;
-        return $this->canvasByName[$this->normalizeName($file)]
-            ?? $this->canvasByName[$this->normalizeName(pathinfo($file, PATHINFO_FILENAME))]
-            ?? null;
+        return $this->canvasOfFile($this->facsimiles[$facs] ?? $facs);
     }
 
     /**
@@ -324,36 +341,115 @@ class TeiStructureExtractor
             $this->addCanvas($id, $this->currentCanvas);
         }
 
-        // Without page break, the page may be referenced in the heading, like
-        // in the TEI of Greenstone: <xref n="i_9">3</xref> is the ninth image,
-        // printed page 3.
-        if (!$this->stats['pages']) {
-            $canvas = $this->headCanvas($head);
-            if ($canvas && $canvas <= $this->totalCanvases) {
-                $this->addCanvas($id, $canvas);
-            }
+        // The page may be referenced in the heading, for example in a table of
+        // contents without text.
+        $canvas = $this->headCanvas($head);
+        if ($canvas && $canvas <= $this->totalCanvases) {
+            $this->addCanvas($id, $canvas);
         }
 
         $this->stack[] = $id;
     }
 
     /**
-     * Get the canvas referenced by a heading, like <xref n="i_9">.
+     * Get the canvas referenced by a heading.
+     *
+     * The reference may be standard, <ref target="#p9"> (P5) or <xref
+     * from="ID(p9)"> (P4), to a page break or a surface with the file name of
+     * the image. Without page break, it may be the convention of Greenstone:
+     * <xref n="i_9">3</xref> is the ninth image, printed page 3.
      */
     protected function headCanvas(DOMElement $head): ?int
     {
         foreach ($head->getElementsByTagName('*') as $element) {
-            if ($this->isPageReference($element)) {
+            if (!in_array($element->localName, ['ref', 'xref', 'ptr'], true)) {
+                continue;
+            }
+            $target = $this->referenceTarget($element);
+            if ($target !== null) {
+                $canvas = $this->targetCanvas($target);
+                if ($canvas) {
+                    return $canvas;
+                }
+            } elseif (!$this->stats['pages'] && $this->isGreenstonePage($element)) {
                 return (int) substr($element->getAttribute('n'), 2);
             }
         }
         return null;
     }
 
+    /**
+     * Get the first target of a reference: an id or a file name.
+     */
+    protected function referenceTarget(DOMElement $element): ?string
+    {
+        $target = trim((string) strtok(trim($element->getAttribute('target')), ' '));
+        if ($target === '' && preg_match('~^\s*ID\(\s*([^)\s]+)\s*\)~', $element->getAttribute('from'), $matches)) {
+            $target = '#' . $matches[1];
+        }
+        return $target === '' ? null : $target;
+    }
+
+    /**
+     * Get the canvas of a page break, a surface or an image file.
+     */
+    protected function targetCanvas(string $target): ?int
+    {
+        $id = substr($target, 0, 1) === '#' ? substr($target, 1) : null;
+        if ($id === null) {
+            return $this->canvasOfFile($target);
+        }
+        if (isset($this->facsimiles[$id])) {
+            return $this->canvasOfFile($this->facsimiles[$id]);
+        }
+        $element = $this->elementsById[$id] ?? null;
+        if (!$element || $element->localName !== 'pb') {
+            return null;
+        }
+        if ($element->getAttribute('facs') !== '') {
+            return $this->canvasOfName($element);
+        }
+        $ordinal = $this->pageOrdinalsById[$id] ?? null;
+        return $ordinal && !$this->matchByName && $ordinal <= $this->totalCanvases ? $ordinal : null;
+    }
+
+    /**
+     * Check if an element of a heading is a page reference, not a label.
+     */
     protected function isPageReference(DOMElement $element): bool
     {
-        return in_array($element->localName, ['xref', 'ref'], true)
-            && preg_match('~^i_[1-9]\d*$~', $element->getAttribute('n'));
+        if (!in_array($element->localName, ['ref', 'xref', 'ptr'], true)) {
+            return false;
+        }
+        $target = $this->referenceTarget($element);
+        if ($target === null) {
+            return $this->isGreenstonePage($element);
+        }
+        if (substr($target, 0, 1) !== '#') {
+            return $this->canvasOfFile($target) !== null;
+        }
+        $id = substr($target, 1);
+        return isset($this->facsimiles[$id])
+            || (isset($this->elementsById[$id]) && in_array($this->elementsById[$id]->localName, ['pb', 'surface', 'graphic'], true));
+    }
+
+    protected function isGreenstonePage(DOMElement $element): bool
+    {
+        return (bool) preg_match('~^i_[1-9]\d*$~', $element->getAttribute('n'));
+    }
+
+    protected function canvasOfFile(string $file): ?int
+    {
+        return $this->canvasByName[$this->normalizeName($file)]
+            ?? $this->canvasByName[$this->normalizeName(pathinfo($file, PATHINFO_FILENAME))]
+            ?? null;
+    }
+
+    protected function elementId(DOMElement $element): string
+    {
+        return $element->getAttributeNS('http://www.w3.org/XML/1998/namespace', 'id')
+            ?: $element->getAttribute('xml:id')
+            ?: $element->getAttribute('id');
     }
 
     protected function addCanvas(string $rangeId, int $canvas): void
