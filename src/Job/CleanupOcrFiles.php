@@ -94,12 +94,14 @@ class CleanupOcrFiles extends AbstractJob
         $include = (string) $settings->get('iiifsearch_extract_query_include', '');
         $exclude = (string) $settings->get('iiifsearch_extract_query_exclude', '');
 
-        $keep = $itemIds;
-        if ($include !== '') {
+        // The files of the deleted items are always removed.
+        $existing = $api->search('items', ['id' => $itemIds], ['initialize' => false, 'returnScalar' => 'id'])->getContent();
+        $keep = array_map('intval', is_array($existing) ? array_values($existing) : []);
+        if ($include !== '' && $keep) {
             $q = [];
             parse_str($include, $q);
             if ($q) {
-                $q['id'] = $itemIds;
+                $q['id'] = $keep;
                 $allowed = $api->search('items', $q, ['initialize' => false, 'returnScalar' => 'id'])->getContent();
                 $allowed = array_map('intval', is_array($allowed) ? array_values($allowed) : []);
                 $keep = array_values(array_intersect($keep, $allowed));
@@ -132,8 +134,14 @@ class CleanupOcrFiles extends AbstractJob
             if (isset($keepSet[$itemId])) {
                 continue;
             }
-            $deletedAny = false;
+            // The cache directory and the table of contents too.
+            $removed = \IiifSearch\Stdlib\OcrFiles::remove($basePath, $itemId);
+            $deletedFiles += $removed;
+            $deletedAny = $removed > 0;
             foreach ($paths as $path) {
+                if (!file_exists($path)) {
+                    continue;
+                }
                 if (@unlink($path)) {
                     ++$deletedFiles;
                     $deletedAny = true;

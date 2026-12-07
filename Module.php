@@ -260,6 +260,13 @@ class Module extends AbstractModule
             [$this, 'handleMediaIngesterRegisteredNames']
         );
 
+        // The files of the module are removed with the item.
+        $sharedEventManager->attach(
+            \Omeka\Api\Adapter\ItemAdapter::class,
+            'api.delete.post',
+            [$this, 'removeOcrFiles']
+        );
+
         // OCR extraction (formerly module ExtractOcr).
         $sharedEventManager->attach(
             \Omeka\Api\Adapter\ItemAdapter::class,
@@ -1129,6 +1136,13 @@ class Module extends AbstractModule
             }
         }
         return true;
+    }
+
+    public function removeOcrFiles(Event $event): void
+    {
+        $itemId = (int) $event->getParam('request')->getId();
+        $config = $this->getServiceLocator()->get('Config');
+        \IiifSearch\Stdlib\OcrFiles::remove($config['file_store']['local']['base_path'] ?: (OMEKA_PATH . '/files'), $itemId);
     }
 
     public function extractOcr(Event $event): void
