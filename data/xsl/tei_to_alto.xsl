@@ -133,18 +133,17 @@
                             <xsl:with-param name="lrx" select="$lrx"/>
                             <xsl:with-param name="lry" select="$lry"/>
                         </xsl:call-template>
-                        <String>
-                            <xsl:attribute name="ID"><xsl:value-of select="concat(@xml:id, '_w')"/></xsl:attribute>
-                            <xsl:call-template name="emit-bbox-attrs">
-                                <xsl:with-param name="ulx" select="$ulx"/>
-                                <xsl:with-param name="uly" select="$uly"/>
-                                <xsl:with-param name="lrx" select="$lrx"/>
-                                <xsl:with-param name="lry" select="$lry"/>
-                            </xsl:call-template>
-                            <xsl:attribute name="CONTENT">
-                                <xsl:call-template name="resolve-text"/>
-                            </xsl:attribute>
-                        </String>
+                        <xsl:variable name="text">
+                            <xsl:call-template name="resolve-text"/>
+                        </xsl:variable>
+                        <!-- A zone is a line: split its text into words. -->
+                        <xsl:call-template name="split">
+                            <xsl:with-param name="string" select="normalize-space($text)"/>
+                            <xsl:with-param name="left" select="number($ulx)"/>
+                            <xsl:with-param name="top" select="number($uly)"/>
+                            <xsl:with-param name="height" select="number($lry) - number($uly)"/>
+                            <xsl:with-param name="size_character" select="(number($lrx) - number($ulx)) div string-length(normalize-space($text))"/>
+                        </xsl:call-template>
                     </TextLine>
                 </xsl:otherwise>
             </xsl:choose>
@@ -173,18 +172,17 @@
                 <xsl:with-param name="lrx" select="$lrx"/>
                 <xsl:with-param name="lry" select="$lry"/>
             </xsl:call-template>
-            <String>
-                <xsl:attribute name="ID"><xsl:value-of select="concat(@xml:id, '_w')"/></xsl:attribute>
-                <xsl:call-template name="emit-bbox-attrs">
-                    <xsl:with-param name="ulx" select="$ulx"/>
-                    <xsl:with-param name="uly" select="$uly"/>
-                    <xsl:with-param name="lrx" select="$lrx"/>
-                    <xsl:with-param name="lry" select="$lry"/>
-                </xsl:call-template>
-                <xsl:attribute name="CONTENT">
-                    <xsl:call-template name="resolve-text"/>
-                </xsl:attribute>
-            </String>
+            <xsl:variable name="text">
+                <xsl:call-template name="resolve-text"/>
+            </xsl:variable>
+            <!-- A zone is a line: split its text into words. -->
+            <xsl:call-template name="split">
+                <xsl:with-param name="string" select="normalize-space($text)"/>
+                <xsl:with-param name="left" select="number($ulx)"/>
+                <xsl:with-param name="top" select="number($uly)"/>
+                <xsl:with-param name="height" select="number($lry) - number($uly)"/>
+                <xsl:with-param name="size_character" select="(number($lrx) - number($ulx)) div string-length(normalize-space($text))"/>
+            </xsl:call-template>
         </TextLine>
     </xsl:template>
 
@@ -303,6 +301,31 @@
                 </xsl:for-each>
             </xsl:when>
         </xsl:choose>
+    </xsl:template>
+
+    <!-- Same as in page_to_alto.xsl. The string is normalized. -->
+    <xsl:template name="split">
+        <xsl:param name="string"/>
+        <xsl:param name="left" select="0"/>
+        <xsl:param name="top" select="0"/>
+        <xsl:param name="height" select="0"/>
+        <xsl:param name="size_character" select="0"/>
+        <xsl:if test="string-length($string) > 0">
+            <xsl:variable name="has_space" select="contains($string, ' ')"/>
+            <xsl:variable name="current_word" select="substring-before(concat($string, ' '), ' ')"/>
+            <xsl:variable name="current_width" select="string-length($current_word) * $size_character"/>
+            <String HPOS="{floor($left)}" VPOS="{floor($top)}" WIDTH="{round($current_width)}" HEIGHT="{ceiling($height)}" CONTENT="{$current_word}"/>
+            <xsl:if test="$has_space">
+                <SP HPOS="{floor($left + $current_width)}" VPOS="{floor($top)}" WIDTH="{round($size_character)}"/>
+            </xsl:if>
+            <xsl:call-template name="split">
+                <xsl:with-param name="string" select="substring-after($string, ' ')"/>
+                <xsl:with-param name="left" select="$left + (string-length($current_word) + $has_space) * $size_character"/>
+                <xsl:with-param name="top" select="$top"/>
+                <xsl:with-param name="height" select="$height"/>
+                <xsl:with-param name="size_character" select="$size_character"/>
+            </xsl:call-template>
+        </xsl:if>
     </xsl:template>
 
 </xsl:stylesheet>

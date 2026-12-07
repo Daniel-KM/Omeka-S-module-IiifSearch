@@ -107,7 +107,29 @@
             <xsl:call-template name="emit-bbox">
                 <xsl:with-param name="title" select="@title"/>
             </xsl:call-template>
-            <xsl:apply-templates select=".//*[contains(concat(' ', @class, ' '), ' ocrx_word ')]"/>
+            <xsl:variable name="words" select=".//*[contains(concat(' ', @class, ' '), ' ocrx_word ')]"/>
+            <xsl:choose>
+                <xsl:when test="$words">
+                    <xsl:apply-templates select="$words"/>
+                </xsl:when>
+                <!-- A line without words (eScriptorium, kraken): split its text. -->
+                <xsl:when test="normalize-space(.) != ''">
+                    <xsl:variable name="seg" select="substring-before(concat(substring-after(@title, 'bbox '), ';'), ';')"/>
+                    <xsl:variable name="r1" select="substring-after($seg, ' ')"/>
+                    <xsl:variable name="r2" select="substring-after($r1, ' ')"/>
+                    <xsl:variable name="x1" select="number(substring-before($seg, ' '))"/>
+                    <xsl:variable name="y1" select="number(substring-before($r1, ' '))"/>
+                    <xsl:variable name="x2" select="number(substring-before($r2, ' '))"/>
+                    <xsl:variable name="y2" select="number(substring-after($r2, ' '))"/>
+                    <xsl:call-template name="split">
+                        <xsl:with-param name="string" select="normalize-space(.)"/>
+                        <xsl:with-param name="left" select="$x1"/>
+                        <xsl:with-param name="top" select="$y1"/>
+                        <xsl:with-param name="height" select="$y2 - $y1"/>
+                        <xsl:with-param name="size_character" select="($x2 - $x1) div string-length(normalize-space(.))"/>
+                    </xsl:call-template>
+                </xsl:when>
+            </xsl:choose>
         </TextLine>
     </xsl:template>
 
@@ -142,6 +164,31 @@
         <xsl:attribute name="VPOS"><xsl:value-of select="$y1"/></xsl:attribute>
         <xsl:attribute name="WIDTH"><xsl:value-of select="number($x2) - number($x1)"/></xsl:attribute>
         <xsl:attribute name="HEIGHT"><xsl:value-of select="number($y2) - number($y1)"/></xsl:attribute>
+    </xsl:template>
+
+    <!-- Same as in page_to_alto.xsl. The string is normalized. -->
+    <xsl:template name="split">
+        <xsl:param name="string"/>
+        <xsl:param name="left" select="0"/>
+        <xsl:param name="top" select="0"/>
+        <xsl:param name="height" select="0"/>
+        <xsl:param name="size_character" select="0"/>
+        <xsl:if test="string-length($string) > 0">
+            <xsl:variable name="has_space" select="contains($string, ' ')"/>
+            <xsl:variable name="current_word" select="substring-before(concat($string, ' '), ' ')"/>
+            <xsl:variable name="current_width" select="string-length($current_word) * $size_character"/>
+            <String HPOS="{floor($left)}" VPOS="{floor($top)}" WIDTH="{round($current_width)}" HEIGHT="{ceiling($height)}" CONTENT="{$current_word}"/>
+            <xsl:if test="$has_space">
+                <SP HPOS="{floor($left + $current_width)}" VPOS="{floor($top)}" WIDTH="{round($size_character)}"/>
+            </xsl:if>
+            <xsl:call-template name="split">
+                <xsl:with-param name="string" select="substring-after($string, ' ')"/>
+                <xsl:with-param name="left" select="$left + (string-length($current_word) + $has_space) * $size_character"/>
+                <xsl:with-param name="top" select="$top"/>
+                <xsl:with-param name="height" select="$height"/>
+                <xsl:with-param name="size_character" select="$size_character"/>
+            </xsl:call-template>
+        </xsl:if>
     </xsl:template>
 
 </xsl:stylesheet>
