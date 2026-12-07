@@ -7,6 +7,7 @@ use Common\Stdlib\FileLock;
 use DateTime;
 use DOMDocument;
 use Exception;
+use IiifSearch\Stdlib\AltoStringWords;
 use IiifSearch\Stdlib\GhostscriptText;
 use IiifSearch\Stdlib\PagePairer;
 use IiifSearch\Stdlib\PageSource;
@@ -2500,21 +2501,26 @@ class ExtractOcr extends AbstractJob
 
                 foreach ($page->xpath($stringXpath) ?: [] as $string) {
                     $a = $string->attributes();
-                    $word = $this->normalize((string) $a->CONTENT);
-                    if (!strlen($word)) {
-                        continue;
-                    }
-                    $x = round(((float) $a->HPOS) * $scaleX);
-                    $y = round(((float) $a->VPOS) * $scaleY);
-                    $w = round(((float) $a->WIDTH) * $scaleX);
-                    $h = round(((float) $a->HEIGHT) * $scaleY);
-                    $xywh = $x . ',' . $y . ',' . $w . ',' . $h;
-                    if ($isFullTsv) {
-                        fputcsv($fp, [$word, $canvasPage, $xywh], "\t", "\0", '');
-                        $hasRow = true;
-                    } else {
-                        $word = mb_strtolower($word, 'UTF-8');
-                        $resultTsv[$word][] = $canvasPage . ':' . $xywh;
+                    // A String may contain a whole line (eScriptorium).
+                    $words = AltoStringWords::split(
+                        $this->normalize((string) $a->CONTENT),
+                        (float) $a->HPOS,
+                        (float) $a->VPOS,
+                        (float) $a->WIDTH,
+                        (float) $a->HEIGHT
+                    );
+                    foreach ($words as [$word, $wordX, $wordY, $wordWidth, $wordHeight]) {
+                        $xywh = round($wordX * $scaleX)
+                            . ',' . round($wordY * $scaleY)
+                            . ',' . round($wordWidth * $scaleX)
+                            . ',' . round($wordHeight * $scaleY);
+                        if ($isFullTsv) {
+                            fputcsv($fp, [$word, $canvasPage, $xywh], "\t", "\0", '');
+                            $hasRow = true;
+                        } else {
+                            $word = mb_strtolower($word, 'UTF-8');
+                            $resultTsv[$word][] = $canvasPage . ':' . $xywh;
+                        }
                     }
                 }
             }
