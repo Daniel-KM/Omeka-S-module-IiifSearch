@@ -6,6 +6,7 @@ use DerivativeMedia\View\Helper\DerivativeList;
 use DOMDocument;
 use Exception;
 use IiifSearch\Iiif\Search1\AnnotationList;
+use IiifSearch\Stdlib\AltoStringWords;
 use IiifSearch\Iiif\Search1\Builder as Search1Builder;
 use IiifServer\Mvc\Controller\Plugin\MediaDimension;
 use Laminas\Log\Logger;
@@ -595,36 +596,46 @@ class IiifSearch extends AbstractHelper
 
                 foreach ($xmlPage->xpath('descendant::alto:String') as $xmlString) {
                     $attributes = $xmlString->attributes();
-                    $zone = [];
-                    $zone['text'] = (string) $attributes->CONTENT;
-                    $wordIndex = count($pageWords);
-                    $pageWords[] = $zone['text'];
-                    foreach ($this->queryWords as $index => $chars) {
-                        if (!empty($this->imageSizes[$pageIndex]['width'])
-                            && !empty($this->imageSizes[$pageIndex]['height'])
-                            && ($match = $this->matchText($index, $chars, $zone['text'])) !== null
-                        ) {
-                            $zone['top'] = (string) @$attributes->VPOS;
-                            $zone['left'] = (string) @$attributes->HPOS;
-                            $zone['width'] = (string) @$attributes->WIDTH;
-                            $zone['height'] = (string) @$attributes->HEIGHT;
-                            if (!strlen($zone['top']) || !strlen($zone['left']) || !$zone['width'] || !$zone['height']) {
-                                $this->logger->warn(new Message(
-                                    'Inconsistent data for xml file from item #%1$s, page %2$s.', // @translate
-                                    $this->item->id(), $indexPageXml + 1
-                                ));
-                                continue;
+                    // A String may contain a whole line (eScriptorium).
+                    $stringWords = AltoStringWords::split(
+                        (string) $attributes->CONTENT,
+                        (float) $attributes->HPOS,
+                        (float) $attributes->VPOS,
+                        (float) $attributes->WIDTH,
+                        (float) $attributes->HEIGHT
+                    );
+                    foreach ($stringWords as [$stringWord, $stringLeft, $stringTop, $stringWidth, $stringHeight]) {
+                        $zone = [];
+                        $zone['text'] = $stringWord;
+                        $wordIndex = count($pageWords);
+                        $pageWords[] = $zone['text'];
+                        foreach ($this->queryWords as $index => $chars) {
+                            if (!empty($this->imageSizes[$pageIndex]['width'])
+                                && !empty($this->imageSizes[$pageIndex]['height'])
+                                && ($match = $this->matchText($index, $chars, $zone['text'])) !== null
+                            ) {
+                                $zone['top'] = (string) round($stringTop);
+                                $zone['left'] = (string) round($stringLeft);
+                                $zone['width'] = (string) round($stringWidth);
+                                $zone['height'] = (string) round($stringHeight);
+                                if (!strlen($zone['top']) || !strlen($zone['left']) || !$zone['width'] || !$zone['height']) {
+                                    $this->logger->warn(new Message(
+                                        'Inconsistent data for xml file from item #%1$s, page %2$s.', // @translate
+                                        $this->item->id(), $indexPageXml + 1
+                                    ));
+                                    continue;
+                                }
+
+                                ++$hit;
+
+                                $image = $this->imageSizes[$pageIndex];
+
+                                $result['resources'][] = compact('resource', 'image', 'page', 'zone', 'chars', 'hit');
+                                $result['media_ids'][] = $image['id'];
+
+                                // TODO Get matches as whole world and all matches in last time (preg_match_all).
+                                $pageHits[] = [$hit, $wordIndex, $match];
                             }
-
-                            ++$hit;
-
-                            $image = $this->imageSizes[$pageIndex];
-
-                            $result['resources'][] = compact('resource', 'image', 'page', 'zone', 'chars', 'hit');
-                            $result['media_ids'][] = $image['id'];
-
-                            // TODO Get matches as whole world and all matches in last time (preg_match_all).
-                            $pageHits[] = [$hit, $wordIndex, $match];
                         }
                     }
                 }
@@ -732,13 +743,41 @@ class IiifSearch extends AbstractHelper
                 $pageWords = [];
                 $pageHits = [];
 
-                $words = $xpath->query(
-                    ".//*[contains(@class, 'ocrx_word')]",
-                    $pageNode
-                );
-                foreach ($words as $wordNode) {
+                // A hocr without words (eScriptorium, kraken) has only lines,
+                // that are split into words.
+                $tokens = [];
+                $wordNodes = $xpath->query(".//*[contains(@class, 'ocrx_word')]", $pageNode);
+                if ($wordNodes->length) {
+                    foreach ($wordNodes as $wordNode) {
+                        $tokens[] = [$wordNode->textContent, $this->parseHocrBbox($wordNode->getAttribute('title'))];
+                    }
+                } else {
+                    foreach ($xpath->query(".//*[contains(@class, 'ocr_line')]", $pageNode) as $lineNode) {
+                        $lineBbox = $this->parseHocrBbox($lineNode->getAttribute('title'));
+                        if (!$lineBbox) {
+                            $tokens[] = [$lineNode->textContent, null];
+                            continue;
+                        }
+                        $lineWords = AltoStringWords::split(
+                            preg_replace('~\s+~u', ' ', $lineNode->textContent),
+                            (float) $lineBbox['left'],
+                            (float) $lineBbox['top'],
+                            (float) $lineBbox['width'],
+                            (float) $lineBbox['height']
+                        );
+                        foreach ($lineWords as [$word, $left, $top, $width, $height]) {
+                            $tokens[] = [$word, [
+                                'left' => (int) round($left),
+                                'top' => (int) round($top),
+                                'width' => (int) round($width),
+                                'height' => (int) round($height),
+                            ]];
+                        }
+                    }
+                }
+                foreach ($tokens as [$text, $wordBbox]) {
                     $zone = [];
-                    $zone['text'] = $wordNode->textContent;
+                    $zone['text'] = $text;
                     if (!strlen($zone['text'])) {
                         continue;
                     }
@@ -750,9 +789,6 @@ class IiifSearch extends AbstractHelper
                             && !empty($this->imageSizes[$pageIndex]['height'])
                             && ($match = $this->matchText($index, $chars, $zone['text'])) !== null
                         ) {
-                            $wordBbox = $this->parseHocrBbox(
-                                $wordNode->getAttribute('title')
-                            );
                             if (!$wordBbox) {
                                 $this->logger->warn(new Message(
                                     'Inconsistent data for hOCR file from item #%1$s, page %2$s.', // @translate
