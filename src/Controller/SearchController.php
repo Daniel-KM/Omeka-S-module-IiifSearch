@@ -4,7 +4,6 @@ namespace IiifSearch\Controller;
 
 use Laminas\Http\Response;
 use Laminas\Mvc\Controller\AbstractActionController;
-use Laminas\View\Model\JsonModel;
 use Omeka\Api\Representation\ItemRepresentation;
 
 class SearchController extends AbstractActionController
@@ -33,11 +32,7 @@ class SearchController extends AbstractActionController
 
         $q = (string) $this->params()->fromQuery('q');
         if (!strlen($q)) {
-            $this->getResponse()->setStatusCode(Response::STATUS_CODE_400);
-            return new JsonModel([
-                'status' => 'error',
-                'message' => $this->translate('Missing or empty query.'), // @translate
-            ]);
+            return $this->errorResponse(Response::STATUS_CODE_400, 'Missing or empty query.'); // @translate
         }
 
         // Exception is automatically thrown by api.
@@ -53,22 +48,14 @@ class SearchController extends AbstractActionController
         }
 
         if (empty($item)) {
-            $this->getResponse()->setStatusCode(Response::STATUS_CODE_404);
-            return new JsonModel([
-                'status' => 'error',
-                'message' => $this->translate('Resource not found or unavailable.'),  // @translate
-            ]);
+            return $this->errorResponse(Response::STATUS_CODE_404, 'Resource not found or unavailable.'); // @translate
         }
 
         $iiifSearch = $this->viewHelpers()->get('iiifSearch');
         $searchResponse = $iiifSearch($item);
 
         if (!$searchResponse) {
-            $this->getResponse()->setStatusCode(Response::STATUS_CODE_400);
-            return new JsonModel([
-                'status' => 'error',
-                'message' => $this->translate('Search is not available for this resource.'), // @translate
-            ]);
+            return $this->errorResponse(Response::STATUS_CODE_400, 'Search is not available for this resource.'); // @translate
         }
 
         return $this->jsonLd($searchResponse);
@@ -480,9 +467,9 @@ class SearchController extends AbstractActionController
      * module Access, so a supervision tool can check a single header on the
      * whole chain.
      *
-     * @return \Laminas\View\Model\JsonModel|null Null when the page is allowed.
+     * @return \Laminas\Http\Response|null Null when the page is allowed.
      */
-    protected function denyUnlessAllowedOcr(ItemRepresentation $item, int $pageIndex): ?JsonModel
+    protected function denyUnlessAllowedOcr(ItemRepresentation $item, int $pageIndex): ?Response
     {
         $allowed = $this->isAllowedOcr($item, $pageIndex);
         $this->getResponse()->getHeaders()
@@ -492,13 +479,24 @@ class SearchController extends AbstractActionController
             : $this->errorResponse(Response::STATUS_CODE_403, 'Access to the transcription of this page is restricted.'); // @translate
     }
 
-    protected function errorResponse(int $code, string $message): JsonModel
+    /**
+     * Error as plain text, like the iiif apis.
+     *
+     * The response is returned directly, so the mvc does not render it, for
+     * example with the internal data of the page "not found".
+     */
+    protected function errorResponse(int $code, string $message): Response
     {
-        $this->getResponse()->setStatusCode($code);
-        return new JsonModel([
-            'status' => 'error',
-            'message' => $this->translate($message),
-        ]);
+        /** @var \Laminas\Http\Response $response */
+        $response = $this->getResponse();
+        $response->setStatusCode($code);
+        $headers = $response->getHeaders();
+        $headers->addHeaderLine('Content-Type', 'text/plain; charset=utf-8');
+        if ($this->settings()->get('iiifserver_append_cors_headers')) {
+            $headers->addHeaderLine('Access-Control-Allow-Origin', '*');
+        }
+        $response->setContent($this->translate($message));
+        return $response;
     }
 
     /**
