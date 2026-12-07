@@ -90,6 +90,12 @@ class IiifSearchTeiStructure extends AbstractHelper
             }
         }
 
+        // Without image, the pages of the pdf files may be the canvases (option
+        // of the module Iiif Server).
+        if (!$index) {
+            $index = $this->countPdfPages($item);
+        }
+
         $signature = md5(TeiStructureExtractor::VERSION . '|' . $teiPath . '|' . filemtime($teiPath) . '|' . json_encode($canvasByName));
         $cachePath = sprintf('%s/iiif-search/%d.toc.json', $this->basePath, $itemId);
         $cache = $this->readCache($cachePath, $signature);
@@ -136,6 +142,27 @@ class IiifSearchTeiStructure extends AbstractHelper
         }
 
         return $this->structures[$itemId] = $structure;
+    }
+
+    /**
+     * Count the pages of the pdf files displayed as canvases by Iiif Server.
+     */
+    protected function countPdfPages(ItemRepresentation $item): int
+    {
+        $view = $this->getView();
+        if (!$view->setting('iiifserver_manifest_pdf_pages')
+            || !$view->getHelperPluginManager()->has('pdfPageSizes')
+        ) {
+            return 0;
+        }
+        $pdfPageSizes = $view->plugin('pdfPageSizes');
+        $total = 0;
+        foreach ($item->media() as $media) {
+            if ($media->mediaType() === 'application/pdf') {
+                $total += count($pdfPageSizes($media) ?: []);
+            }
+        }
+        return $total;
     }
 
     protected function readCache(string $cachePath, string $signature): ?array

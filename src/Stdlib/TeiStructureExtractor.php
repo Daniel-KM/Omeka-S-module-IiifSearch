@@ -28,7 +28,7 @@ class TeiStructureExtractor
     /**
      * Increment when the output changes, so the cached structures are rebuilt.
      */
-    const VERSION = 2;
+    const VERSION = 3;
 
     /**
      * The elements whose text is not part of a head, like notes or running
@@ -324,7 +324,36 @@ class TeiStructureExtractor
             $this->addCanvas($id, $this->currentCanvas);
         }
 
+        // Without page break, the page may be referenced in the heading, like
+        // in the TEI of Greenstone: <xref n="i_9">3</xref> is the ninth image,
+        // printed page 3.
+        if (!$this->stats['pages']) {
+            $canvas = $this->headCanvas($head);
+            if ($canvas && $canvas <= $this->totalCanvases) {
+                $this->addCanvas($id, $canvas);
+            }
+        }
+
         $this->stack[] = $id;
+    }
+
+    /**
+     * Get the canvas referenced by a heading, like <xref n="i_9">.
+     */
+    protected function headCanvas(DOMElement $head): ?int
+    {
+        foreach ($head->getElementsByTagName('*') as $element) {
+            if ($this->isPageReference($element)) {
+                return (int) substr($element->getAttribute('n'), 2);
+            }
+        }
+        return null;
+    }
+
+    protected function isPageReference(DOMElement $element): bool
+    {
+        return in_array($element->localName, ['xref', 'ref'], true)
+            && preg_match('~^i_[1-9]\d*$~', $element->getAttribute('n'));
     }
 
     protected function addCanvas(string $rangeId, int $canvas): void
@@ -353,7 +382,9 @@ class TeiStructureExtractor
         $collect = function (DOMNode $node) use (&$collect, &$text): void {
             foreach ($node->childNodes as $child) {
                 if ($child instanceof DOMElement) {
-                    if (in_array($child->localName, self::SKIPPED_IN_HEAD, true)) {
+                    if (in_array($child->localName, self::SKIPPED_IN_HEAD, true)
+                        || $this->isPageReference($child)
+                    ) {
                         continue;
                     }
                     if ($child->localName === 'lb') {
