@@ -400,7 +400,7 @@ ae = aa',
                     'tab' => 'extract',
                     'element_group' => 'fieldset_extract_search',
                     'label' => 'Property to save raw text', // @translate
-                    'info' => 'The text saved here is the plain-text rendering of the OCR, whatever its origin: pdftotext on a pdf source, tesseract on images, parsing of an existing alto or hocr, hint from any other extraction process. Applied to every store target selected above: the item, the source resource and/or the created extracted resource. Recommended values are "extracttext:extracted_text" or "bibo:content".', // @translate
+                    'info' => 'The text saved here is the plain-text rendering of the OCR, whatever its origin: pdftotext on a pdf source, tesseract on images, parsing of an existing alto or hocr, hint from any other extraction process. Applied to every store target selected above: the item, the source resource and/or the created extracted resource. The recommended value is "bibo:content".', // @translate
                     'empty_option' => '',
                     'term_as_value' => true,
                 ],
@@ -562,7 +562,7 @@ ae = aa',
                 'type' => Element\Checkbox::class,
                 'options' => [
                     'label' => 'Re-run OCR / index extraction after cleanup', // @translate
-                    'info' => 'Dispatch the Extract OCR job ("missing" mode) right after the cleanup so the deleted indexes and OCR derivatives are produced again as flat files under files/iiif-search/ and files/alto/. It requires the command-line utility pdftotext: without it, nothing is deleted.', // @translate
+                    'info' => 'Dispatch the Extract OCR job ("missing" mode) right after the cleanup so the deleted indexes and OCR derivatives are produced again as simple files under files/iiif-search/ and files/alto/. It requires the command-line utility pdftotext: without it, nothing is deleted.', // @translate
                 ],
                 'attributes' => [
                     'id' => 'iiifsearch_cleanup_rerun_extract',
@@ -581,7 +581,7 @@ ae = aa',
                 ],
             ]);
 
-        // Cleanup of flat OCR files (files/iiif-search, files/alto,
+        // Cleanup of simple OCR files (files/iiif-search, files/alto,
         // files/pdf2xml) for items that no longer match the OCR policy. Useful
         // when the include/exclude queries are tightened after a wider initial
         // run (paintings or photographs OCRed by mistake).
@@ -673,7 +673,7 @@ ae = aa',
     protected function destinationOptions(): array
     {
         return [
-            'file' => 'flat file (recommended)', // @translate
+            'file' => 'simple file (recommended)', // @translate
             'media' => 'attach as media', // @translate
             'digital_object' => 'attach as digital object (requires DigitalObject module)', // @translate
         ];

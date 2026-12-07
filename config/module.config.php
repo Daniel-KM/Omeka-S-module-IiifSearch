@@ -265,9 +265,9 @@ return [
 
             // OCR extraction (formerly module ExtractOcr). Per-format
             // destinations: each format is independently routed to one or more
-            // of "file" (default, flat file under files/), "media" (Omeka media
-            // on the item), "digital_object" (DigitalObject module). Flat file
-            // is the recommended default for everything.
+            // of "file" (default, simple file under files/), "media" (Omeka
+            // media on the item), "digital_object" (DigitalObject module).
+            // Simple file is the recommended default for everything.
             'iiifsearch_extract_dests_tsv' => ['file'],
             'iiifsearch_extract_dests_tsv_by_word' => ['file'],
             'iiifsearch_extract_dests_alto' => ['file'],

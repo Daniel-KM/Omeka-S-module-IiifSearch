@@ -6,8 +6,8 @@ use Omeka\Job\AbstractJob;
 use Omeka\Stdlib\Message;
 
 /**
- * Delete the flat OCR files left by previous runs on items that no longer match
- * the current OCR policy (iiifsearch_extract_query_include /
+ * Delete the simple OCR files left by previous runs on items that no longer
+ * match the current OCR policy (iiifsearch_extract_query_include /
  * iiifsearch_extract_query_exclude). Useful when an admin tightens the policy
  * after a wider initial OCR run (paintings or photographs that have been OCRed
  * by mistake).

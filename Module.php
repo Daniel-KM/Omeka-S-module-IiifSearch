@@ -339,6 +339,12 @@ class Module extends AbstractModule
             $form->init();
             $form->setData($data);
         }
+        if ($this->isModuleActive('ExtractText')) {
+            $form->get('iiifsearch_extract_content_property')->setOption(
+                'info',
+                'The text saved here is the plain-text rendering of the OCR, whatever its origin: pdftotext on a pdf source, tesseract on images, parsing of an existing alto or hocr, hint from any other extraction process. Applied to every store target selected above: the item, the source resource and/or the created extracted resource. The recommended values are "bibo:content" or "extracttext:extracted_text", the property of the module Extract Text.' // @translate
+            );
+        }
         $form->prepare();
 
         // Module navigation bar shared with IiifServer and ImageServer, then
