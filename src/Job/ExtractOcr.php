@@ -7,6 +7,7 @@ use Common\Stdlib\FileLock;
 use DateTime;
 use DOMDocument;
 use Exception;
+use IiifSearch\Stdlib\GhostscriptText;
 use IiifSearch\Stdlib\PagePairer;
 use IiifSearch\Stdlib\PageSource;
 use IiifSearch\Stdlib\PageSourceHintReader;
@@ -38,6 +39,13 @@ class ExtractOcr extends AbstractJob
      * @var \Omeka\Stdlib\Cli
      */
     protected $cli;
+
+    /**
+     * Extractor used when the poppler tools are not available.
+     *
+     * @var \IiifSearch\Stdlib\GhostscriptText|null
+     */
+    protected $ghostscript;
 
     /**
      * @var \Doctrine\ORM\EntityManager
@@ -250,15 +258,16 @@ class ExtractOcr extends AbstractJob
             : null;
         $this->basePath = $services->get('Config')['file_store']['local']['base_path'] ?: (OMEKA_PATH . '/files');
 
-        if (!$this->cli->getCommandPath('pdftotext')) {
-            throw new RuntimeException(
-                'The command-line utility pdftotext is not available. Install the package poppler-utils.' // @translate
-            );
-        }
-
-        if (!$this->cli->getCommandPath('pdftohtml')) {
-            throw new RuntimeException(
-                'The command-line utility pdftohtml is not available. Install the package poppler-utils.' // @translate
+        // Without poppler, ghostscript extracts the text layer directly to alto.
+        if (!$this->cli->getCommandPath('pdftotext') || !$this->cli->getCommandPath('pdftohtml')) {
+            if (!GhostscriptText::isAvailable($this->cli)) {
+                throw new RuntimeException(
+                    'The command-line utilities pdftotext and pdftohtml or ghostscript (gs) are not available. Install the package poppler-utils or ghostscript.' // @translate
+                );
+            }
+            $this->ghostscript = new GhostscriptText($this->cli);
+            $this->logger->notice(
+                'The command-line utilities pdftotext and pdftohtml are not available: ghostscript is used to extract the text layer of pdf.' // @translate
             );
         }
 
@@ -1265,6 +1274,18 @@ class ExtractOcr extends AbstractJob
     }
 
     /**
+     * Extract the plain text of a pdf with pdftotext or ghostscript.
+     *
+     * @return string|false
+     */
+    protected function pdfToText(string $pdfFilepath)
+    {
+        return $this->ghostscript
+            ? $this->ghostscript->toText($pdfFilepath)
+            : $this->executeCommand(sprintf('pdftotext -layout %1$s - 2>/dev/null', escapeshellarg($pdfFilepath)));
+    }
+
+    /**
      * Check if the output of pdftotext contains text.
      *
      * The pages are separated by a form feed, that is not removed by trim(), so
@@ -1296,7 +1317,7 @@ class ExtractOcr extends AbstractJob
 
         // Quick probe: extract text to stdout. If empty, the pdf has no text
         // layer and is a candidate for ocrmypdf.
-        $probe = $this->executeCommand(sprintf('pdftotext -layout %1$s -', escapeshellarg($pdfFilepath)));
+        $probe = $this->pdfToText($pdfFilepath);
         if ($probe === false) {
             return ['filepath' => $pdfFilepath, 'tempFile' => null];
         }
@@ -1344,6 +1365,16 @@ class ExtractOcr extends AbstractJob
         $isTsv = in_array($this->targetFormat, [self::FORMAT_TSV, self::FORMAT_TSV_BY_WORD]);
         if ($isTsv && !$this->propertyId) {
             return null;
+        }
+
+        // With ghostscript, the plain text is extracted directly from the pdf.
+        if ($pdfMedia && $this->ghostscript) {
+            $pdfFilepath = $this->basePath . '/original/' . $pdfMedia->filename();
+            if (!file_exists($pdfFilepath)) {
+                return null;
+            }
+            $text = $this->ghostscript->toText($this->maybeOcrPdf($pdfFilepath, $pdfMedia->id())['filepath']);
+            return $text === false ? null : trim(preg_replace('~\s+~u', ' ', $text));
         }
 
         // Without a pdf, text content cannot be re-extracted; rely on tempFile.
@@ -1744,6 +1775,10 @@ class ExtractOcr extends AbstractJob
         $tempFile->setTempPath($tempFilepath);
         $tempPath = $tempFile->getTempPath();
 
+        if ($this->ghostscript) {
+            return $this->extractPdfToTempFileViaGhostscript($pdfFilepaths, $item, $tempFile, $format);
+        }
+
         if (in_array($format, [self::FORMAT_TSV, self::FORMAT_TSV_BY_WORD])) {
             $result = $this->extractTextToTsv($pdfFilepaths, $tempFilepath, $item, $format);
             if (!$result) {
@@ -1792,6 +1827,49 @@ class ExtractOcr extends AbstractJob
         }
 
         return $tempFile;
+    }
+
+    /**
+     * Extract the alto with ghostscript, then the tsv from it if needed.
+     *
+     * @param string[] $pdfFilepaths
+     */
+    protected function extractPdfToTempFileViaGhostscript(
+        array $pdfFilepaths,
+        ItemRepresentation $item,
+        TempFile $tempFile,
+        string $format
+    ): ?TempFile {
+        if ($format === self::FORMAT_PDF2XML) {
+            $tempFile->delete();
+            $this->logger->err(
+                'The format pdf2xml requires the command-line utility pdftohtml.' // @translate
+            );
+            return null;
+        }
+
+        $alto = $this->ghostscript->toAlto($pdfFilepaths, [
+            'file_name' => $this->dataPdf['source_pdf_file_name'] ?? '',
+            'file_url' => $this->dataPdf['source_pdf_file_url'] ?? '',
+        ]);
+        $altoFilepath = $format === self::FORMAT_ALTO
+            ? $tempFile->getTempPath()
+            : $tempFile->getTempPath() . '.alto.xml';
+        if (!$alto || !file_put_contents($altoFilepath, $alto)) {
+            @unlink($altoFilepath);
+            $tempFile->delete();
+            return null;
+        }
+
+        if ($format === self::FORMAT_ALTO) {
+            (new \IiifSearch\Stdlib\ToAltoConverter())->stampAltoFile($altoFilepath);
+            return $tempFile;
+        }
+
+        $tsvTempFile = $this->extractTsvFromAltoToTempFile([$altoFilepath], $item);
+        @unlink($altoFilepath);
+        $tempFile->delete();
+        return $tsvTempFile;
     }
 
     /**
@@ -3053,8 +3131,7 @@ class ExtractOcr extends AbstractJob
 
         // Skip when the PDF already carries a text layer. pdftotext on the
         // input file: empty output (or whitespace only) ⇒ no text layer.
-        $probeCmd = 'pdftotext ' . escapeshellarg($inputPath) . ' - 2>/dev/null';
-        $probe = (string) $this->executeCommand($probeCmd);
+        $probe = (string) $this->pdfToText($inputPath);
         if ($this->hasText($probe)) {
             $this->logger->info(new Message(
                 'Item #%1$d: PDF already carries a text layer, text-layer rebuild skipped.', // @translate
