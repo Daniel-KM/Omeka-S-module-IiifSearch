@@ -793,12 +793,20 @@ class PagePairer
     ): PairingResult {
         $pageCount = count($sources);
         $imageCount = count($images);
+        $extraPages = $pageCount > $imageCount
+            ? $this->extraDuplicatePages($sources, $images)
+            : [];
 
         $matches = [];
         $matched = 0;
+        $imageIndex = 0;
         foreach ($sources as $offset => $source) {
             $page = $source->index ?: ($offset + 1);
-            $img = $images[$offset] ?? null;
+            if (isset($extraPages[$offset])) {
+                $matches[$page] = null;
+                continue;
+            }
+            $img = $images[$imageIndex++] ?? null;
             $matches[$page] = $img;
             if ($img) {
                 ++$matched;
@@ -812,5 +820,61 @@ class PagePairer
         $result->imageCount = $imageCount;
         $result->coverage = $pageCount > 0 ? $matched / $pageCount : 0.0;
         return $result;
+    }
+
+    /**
+     * Offsets of the pages that repeat the previous one without own image.
+     *
+     * A bis page may repeat the text of the previous page. When its image is
+     * missing, it would shift all the next pages.
+     *
+     * @param PageSource[] $sources
+     * @param FileResource[] $images
+     * @return array<int, true>
+     */
+    protected function extraDuplicatePages(array $sources, array $images): array
+    {
+        $extraPages = [];
+        $excess = count($sources) - count($images);
+        $previousSignature = null;
+        $imageIndex = 0;
+        foreach ($sources as $offset => $source) {
+            $signature = $this->textSignature($source);
+            $isDuplicate = $signature !== null && $signature === $previousSignature;
+            $previousSignature = $signature;
+            if ($isDuplicate
+                && count($extraPages) < $excess
+                && !$this->isDuplicateImage($images, $imageIndex)
+            ) {
+                $extraPages[$offset] = true;
+                continue;
+            }
+            ++$imageIndex;
+        }
+        return $extraPages;
+    }
+
+    protected function textSignature(PageSource $source): ?string
+    {
+        $content = $source->filepath && is_readable($source->filepath)
+            ? file_get_contents($source->filepath)
+            : false;
+        if (!$content || !preg_match_all('/\bCONTENT="([^"]*)"/', $content, $matches)) {
+            return null;
+        }
+        return md5(implode(' ', $matches[1]));
+    }
+
+    /**
+     * @param FileResource[] $images
+     */
+    protected function isDuplicateImage(array $images, int $index): bool
+    {
+        if ($index < 1 || !isset($images[$index], $images[$index - 1])) {
+            return false;
+        }
+        $dimensions = $this->imageDimensions($images[$index]);
+        return $dimensions !== null
+            && $dimensions === $this->imageDimensions($images[$index - 1]);
     }
 }

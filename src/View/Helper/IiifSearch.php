@@ -1553,7 +1553,10 @@ class IiifSearch extends AbstractHelper
         }
         $pairer = new \IiifSearch\Stdlib\PagePairer($this->basePath);
         $pairing = $pairer->pair($this->item, $sources, $this->pairingMode);
-        if ($pairing->method === \IiifSearch\Stdlib\PairingResult::METHOD_SEQUENTIAL) {
+        // With more pages than images, the sequential pairing may skip a page.
+        if ($pairing->method === \IiifSearch\Stdlib\PairingResult::METHOD_SEQUENTIAL
+            && $pairing->pageCount <= $pairing->imageCount
+        ) {
             return $this;
         }
 
@@ -1566,7 +1569,7 @@ class IiifSearch extends AbstractHelper
             ++$page;
             $img = $pairing->imageForPage($page);
             if ($img) {
-                $altoByImageId[(int) $img->id()] = $alto;
+                $altoByImageId[(int) $img->id()] ??= $alto;
             }
         }
 

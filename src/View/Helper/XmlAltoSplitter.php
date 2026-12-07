@@ -29,7 +29,7 @@ class XmlAltoSplitter extends AbstractHelper
      * Version of the pairing, stored in the signature of the cached pairing so
      * a pairing computed by a previous version is computed again.
      */
-    const PAIRING_VERSION = 2;
+    const PAIRING_VERSION = 3;
 
     protected Logger $logger;
 
