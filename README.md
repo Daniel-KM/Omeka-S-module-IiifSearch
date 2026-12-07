@@ -165,10 +165,22 @@ The context is available for alto, hOCR, pdf2xml and the full tsv index, but not
   inside it are its canvases. A `pb` is matched to an image by its `facs`, that
   refers to a `surface` or a `graphic` of the `facsimile` (the file names are
   compared with and without extension, so a TEI describing tiff masters matches
-  jpeg images), else by its position. The structure is cached under
-  `files/iiif-search/{item_id}.toc.json` and rebuilt when the TEI or the images
-  change. The priority with a structure set in a property is defined in the
-  module Iiif Server.
+  jpeg images), else by its position. Without image, the canvases are the
+  pages of the pdf files when the module Iiif Server displays them as images.
+
+  A TEI that contains only the table of contents, without the text, may give
+  the page in the head of each section, with a reference:
+  - `<ref target="#s3">` (TEI P5), to a `surface` or a `graphic` of the
+    `facsimile`, or to a `pb` with a `facs`, so the image is matched by name;
+  - `<xref from="ID(p3)">` (TEI P4), to a `pb`;
+  - `<xref n="i_9">3</xref>`, convention of Greenstone, used only when the text
+    has no `pb`: ninth image, printed page 3.
+  An explicit reference has priority over the position among the `pb`. The page
+  numbers of the references are removed from the labels.
+
+  The structure is cached under `files/iiif-search/{item_id}.toc.json` and
+  rebuilt when the TEI or the images change. The priority with a structure set
+  in a property is defined in the module Iiif Server.
 
   Optionally, the job Extract OCR stores this table of contents in a property
   (default `dcterms:tableOfContents`), so it can be seen and fixed in the
@@ -206,14 +218,15 @@ The context is available for alto, hOCR, pdf2xml and the full tsv index, but not
 - Store the raw text in a property of a resource
   Combinable targets for the extracted plain text, stored as a value of the property selected below:
   - item: text is set on the source item itself,
-  - pdf: text is set on the source PDF, whether attached as media or digital object,
+  - pdf: text is set on the source PDF, whether attached as media or digital object, or on the subtitle file,
   - extracted: text is set on the newly created extracted resource, whichever kind it is (media or digital object).
 
 - Property to save raw text
   RDF property used by every store target above (item, source resource, created extracted resource).
   The text saved here is the plain-text rendering of the OCR regardless of its origin: pdftotext on a pdf source, tesseract on images, parsing of an existing alto or hocr, or any other extraction process plugged in the pipeline.
-  `extracttext:extracted_text` (module ExtractText) or `bibo:content` are good defaults.
+  `bibo:content` is a good default, or `extracttext:extracted_text` when the module ExtractText is installed.
   Note: storing the full OCR text inside a property increases search noise unless a fulltext search engine is configured.
+  The text of the subtitles (WebVTT and SubRip files) is stored in the same property, in the item and/or in the subtitle file itself (target "source"), with the language of the file (`dcterms:language`, else the suffix of the filename, like `film_fr.vtt`). When the module [Bulk Import] extracts the metadata of the files with a mapping for subtitles, the text of the subtitle file is stored by Bulk Import according to its mapping (`bibo:content` by default), so only the item is filled here, to avoid to store the text twice.
 
 - Language code of the content
   Optional ISO language tag applied to the stored text value.
@@ -311,6 +324,7 @@ Contact
 
 
 [installing a module]: https://omeka.org/s/docs/user-manual/modules/#installing-modules
+[Bulk Import]: https://gitlab.com/Daniel-KM/Omeka-S-module-BulkImport
 [Common]: https://gitlab.com/Daniel-KM/Omeka-S-module-Common
 [IiifSearch.zip]: https://gitlab.com/Daniel-KM/Omeka-S-module-IiifSearch/-/releases
 [Iiif Server]: https://gitlab.com/Daniel-KM/Omeka-S-module-IiifServer
