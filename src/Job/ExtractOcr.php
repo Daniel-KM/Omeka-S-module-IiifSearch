@@ -1732,22 +1732,18 @@ class ExtractOcr extends AbstractJob
         if (!$do) {
             return null;
         }
-        $existing = $item->value($linkTerm, ['all' => true, 'default' => []]);
-        $values = [];
-        foreach ($existing as $value) {
-            $values[] = $value->jsonSerialize();
-        }
-        $values[] = [
-            'type' => 'resource:digitalobject',
-            'property_id' => $linkPropertyId,
-            'value_resource_id' => $do->id(),
-        ];
+        // A partial update with "replace" removes all the other values of the
+        // item, so the link is appended.
         $this->api->update(
             'items',
             $item->id(),
-            [$linkTerm => $values],
+            [$linkTerm => [[
+                'type' => 'resource:digitalobject',
+                'property_id' => $linkPropertyId,
+                'value_resource_id' => $do->id(),
+            ]]],
             [],
-            ['isPartial' => true, 'collectionAction' => 'replace']
+            ['isPartial' => true, 'collectionAction' => 'append']
         );
         return $do;
     }
@@ -2979,12 +2975,17 @@ class ExtractOcr extends AbstractJob
             'is_public' => true,
         ];
 
+        // A partial update with "replace" removes all the other values of the
+        // item, so the values of the property are cleared, then appended.
         $this->api->update(
             'items',
             $item->id(),
-            [$this->teiStructureTerm => $values],
+            [
+                $this->teiStructureTerm => $values,
+                'clear_property_values' => [$this->teiStructurePropertyId],
+            ],
             [],
-            ['isPartial' => true, 'collectionAction' => 'replace']
+            ['isPartial' => true, 'collectionAction' => 'append']
         );
     }
 
